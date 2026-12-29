@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-
 #snd svg{width:22px;height:22px}#snd[aria-pressed=true] .off,#snd[aria-pressed=false] .on{display:none}
 #hud{position:absolute;inset:auto 0 0;padding:44px 12px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(24,8,2,.78) 52px)}
 #back{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;width:44px;height:44px;border-radius:50%;background:rgba(18,10,8,.5);color:#fff;display:none;place-items:center}#back svg{width:22px;height:22px}
-[data-s=idle] #back,[data-s=end] #back{display:grid}
+[data-s=end] #back{display:grid}
 /* 入り口 */
 #menu{position:absolute;inset:0;display:none;grid-template-columns:repeat(3,1fr);padding:calc(9svh + env(safe-area-inset-top)) 5px 0}
 [data-s=menu] #menu{display:grid}[data-s=menu] #hud{visibility:hidden}
@@ -56,7 +56,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-
 .main{display:block;width:100%;height:56px;border-radius:5px;background:var(--red);color:#fff;font:700 20px/1 var(--min);box-shadow:0 4px 0 #7d150c;letter-spacing:.05em}
 .main:active{transform:translateY(3px);box-shadow:0 1px 0 #7d150c}
 #slot>.main{inset:1px 0 auto}
-[data-s=idle] #go,[data-s=play][data-g=sushi] #act,[data-s=end] #again{visibility:visible}
+[data-s=play][data-g=sushi] #act,[data-s=end] #again{visibility:visible}
 @media (max-width:350px){#line{font-size:13px;gap:4px 10px}#line i{font-size:20px}.tile{height:58px;font-size:11px}.tile canvas{width:54px;height:35px}#tray{gap:6px}[data-g=sushi] #tray{gap:5px}[data-g=sushi] .tile{font-size:9.5px;height:48px}[data-g=sushi] #tray canvas{height:30px}}
 @media (max-height:700px){.tile{height:58px}.tile canvas{height:36px}#slot{height:56px;margin-top:8px}.main{height:51px}#hud{padding-bottom:calc(9px + env(safe-area-inset-bottom))}#line{margin-bottom:4px}[data-g=sushi] #tray{gap:5px}[data-g=sushi] .tile{height:49px}[data-g=sushi] #tray canvas{height:31px}[data-g=sushi] #act .tile{height:53px}[data-g=sushi] #act canvas{height:44px}}
 @media (max-height:600px){.tile{height:50px;font-size:11px}.tile canvas{height:30px;width:47px}#slot{height:49px;margin-top:7px}.main{height:44px;font-size:18px}#hud{padding-top:36px}[data-g=sushi] .tile{height:42px;font-size:9.5px}[data-g=sushi] #tray canvas{height:26px}[data-g=sushi] #act .tile{height:46px}[data-g=sushi] #act canvas{height:38px}}
@@ -73,7 +73,6 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-
     <p id="line" role="status"></p>
     <div id="tray" role="group" aria-label="具材"></div>
     <div id="slot"><div id="act" role="group" aria-label="シャリ"></div>
-    <button id="go" class="main" type="button">スタート</button>
     <button id="again" class="main" type="button">もう一度にぎる</button></div>
   </div>
 </main>
@@ -1063,33 +1062,35 @@ const phase=m=>{mode=m;B.dataset.s=m},go=n=>{step=n;B.dataset.step=closed?'':n},
 for(const k in SHOP){const b=mkEl('button',{type:'button',className:'shop'}),c=mkEl('canvas'),i=mkEl('img',{src:DISH[k],alt:'',draggable:false});b.dataset.k=k;b.setAttribute('aria-label',SHOP[k].name);b.append(c,i);b.onclick=()=>choose(k);$('#menu').append(b)}
 function front(){const s=$('#stage').getBoundingClientRect();for(const b of document.querySelectorAll('.shop')){const c=b.firstChild,w=c.clientWidth,h=c.clientHeight;if(!w)return;c.width=Math.round(w*D);c.height=Math.round(h*D);Menu.cloth(c.getContext('2d'),c.width,c.height,b.dataset.k)}
   const a=document.querySelector('.shop canvas').getBoundingClientRect(),i=[...document.querySelectorAll('.shop img')].map(e=>e.getBoundingClientRect());Menu.front(g,W,H,(a.top-s.top)*D,(Math.min(...i.map(r=>r.top+r.height*.45))-s.top)*D)}
-let picking=0;
-function choose(k){if(mode!=='menu'||picking)return;const b=document.querySelector(`.shop[data-k=${k}]`);b.classList.add('pick');$('#menu').classList.add('picked');wake();whenReady(()=>blip(.9));picking=setTimeout(()=>{picking=0;enter(k)},calm?60:300)}
+/* のれんを押したら、絵を用意してそのまま始める */
+let picking=false;
+function choose(k){if(mode!=='menu'||picking)return;picking=true;const at=performance.now();document.querySelector(`.shop[data-k=${k}]`).classList.add('pick');$('#menu').classList.add('picked');wake();whenReady(()=>blip(.9));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{enter(k);setTimeout(()=>{picking=false;begin()},Math.max(0,(calm?60:240)-(performance.now()-at)))}))}
 function enter(k){shop=SHOP[k];Film=shop.film;Film.init(1.2);B.dataset.g=k;$('#tray').replaceChildren();$('#act').replaceChildren();tiles={};
   for(const {k:id,n,p,step:st} of shop.tiles()){const b=mkEl('button',{type:'button',className:'tile'}),big=st===1,c=mkEl('canvas',{width:big?200:shop.steps?150:168,height:big?116:shop.steps?84:108}),m=mkEl('b',{hidden:true});shop.icon(c.getContext('2d'),id,c.width,c.height);b.append(c,n,m);b.setAttribute('aria-label',n);
     b.addEventListener('pointerdown',e=>{e.preventDefault();press(id)});b.addEventListener('click',e=>{if(e.detail===0)press(id)});$(big?'#act':'#tray').append(b);tiles[id]={b,m,n,p,st}}
-  $('#again').textContent=shop.again;cv.setAttribute('aria-label',shop.alt);cnt=shop.fresh();phase('idle');lock(true);size();count();paint(performance.now(),1)}
+  $('#again').textContent=shop.again;cv.setAttribute('aria-label',shop.alt);cnt=shop.fresh();lock(true);size()}
 function leave(){if(mode==='play')return;if(out&&ac)out.gain.setTargetAtTime(0,ac.currentTime,.03);phase('menu');B.dataset.g='';free(Film.S);shop=null;tiles={};$('#menu').classList.remove('picked');document.querySelectorAll('.pick').forEach(e=>e.classList.remove('pick'));cv.setAttribute('aria-label','ラーメン、ピザ、寿司ののれんが並ぶ店先');size();front()}
 /* 使い終わった絵を片づけて、スマホのメモリをあける */
 function free(o){for(const k in o){const v=o[k];if(v&&v.c instanceof HTMLCanvasElement)v.c.width=v.c.height=0;else if(v&&typeof v==='object')free(v);delete o[k]}}
 $('#back').onclick=leave;
 
 /* 押す */
-function count(){const L=mode==='idle'||!shop?[]:shop.line(cnt);$('#line').replaceChildren(...L.map(([a,v,z])=>{const s=mkEl('span'),i=mkEl('i',{textContent:v});s.append(a+' ',i,z);return s}));if(shop&&!shop.steps)for(const k in tiles){const v=cnt.n[k]||0,{b,m,n}=tiles[k];m.hidden=!v;m.textContent=v;b.setAttribute('aria-label',n+(v?` ${v}個`:''))}}
+function count(){const L=shop?shop.line(cnt):[];$('#line').replaceChildren(...L.map(([a,v,z])=>{const s=mkEl('span'),i=mkEl('i',{textContent:v});s.append(a+' ',i,z);return s}));if(shop&&!shop.steps)for(const k in tiles){const v=cnt.n[k]||0,{b,m,n}=tiles[k];m.hidden=!v;m.textContent=v;b.setAttribute('aria-label',n+(v?` ${v}個`:''))}}
 function press(k){const e=tiles[k];if(closed||mode!=='play'||shop.steps&&e.st!==step)return;const T=Math.max(0,(performance.now()-t0)/1000);if(T>=shop.until)return;shop.put(cnt,k,T);if(shop.steps)go((step+1)%shop.steps);
   e.b.classList.remove('hit');void e.b.offsetWidth;e.b.classList.add('hit');blip(e.p);if(navigator.vibrate)navigator.vibrate(8);count()}
 
 /* 映像 */
 function size(){const b=$('#stage').getBoundingClientRect();D=Math.min(devicePixelRatio||1,2.5);W=Math.round(b.width*D);H=Math.round(b.height*D);inset=Math.round(($('#hud').offsetHeight-34)*D);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}}
-function paint(n,force){if(mode==='menu'||!force&&(document.hidden||mode!=='play'&&n-last<32||calm&&mode==='idle'))return;last=n;const t=(n-t0)/1000;
+function paint(n,force){if(mode==='menu'||!force&&(document.hidden||mode!=='play'&&n-last<32))return;last=n;const t=(n-t0)/1000;
   if(mode==='play'&&!closed&&t>=shop.until){lock(true);count()}
   if(mode==='play'&&t>=Film.DUR){phase('end');count()}
-  Film.draw(g,W,H,mode==='idle'?n/1000:Math.max(t,0),cnt,{idle:mode==='idle',inset})}
+  Film.draw(g,W,H,Math.max(t,0),cnt,{inset})}
 (function loop(n){paint(n);requestAnimationFrame(loop)})(0);
 let going=false;
-function start(){if(going||mode==='menu'||mode==='play')return;going=true;wake();whenReady(()=>{going=false;if(mode==='menu')return;cnt=shop.fresh();phase('play');lock(false);t0=performance.now()+20;count(); // 音が出せるようになってから、映像と同時に始める
+function begin(){if(going)return;going=true;whenReady(()=>{going=false;if(!shop)return;cnt=shop.fresh();phase('play');lock(false);t0=performance.now()+20;count(); // 音が出せるようになってから、映像と同時に始める
   if(sound&&ac&&out&&ac.state==='running')try{Film.score(ac,out,ac.currentTime+.02)}catch{}})}
-$('#go').onclick=start;$('#again').onclick=start;
+$('#again').onclick=()=>{if(mode==='end'){wake();begin()}};
 const refit=()=>{size();mode==='menu'?front():paint(performance.now(),1)};addEventListener('resize',refit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refit);phase('menu');refit();
 
 /* 音 */
